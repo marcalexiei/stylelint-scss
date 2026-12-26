@@ -11,6 +11,14 @@ testRule({
 
   accept: [
     {
+      code: "a { $x: 1; } a { $x: 1; }",
+      description: "Same variable in separate blocks with identical text."
+    },
+    {
+      code: "@mixin foo { b { $x: 1; } b { $x: 1; } }",
+      description: "Same variable in identical blocks nested in a mixin."
+    },
+    {
       code: `
       $a: 1;
     `,

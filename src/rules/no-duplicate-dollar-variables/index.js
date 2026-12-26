@@ -44,43 +44,21 @@ function rule(value, secondaryOptions) {
       return;
     }
 
-    const vars = {};
-
-    /**
-     * Traverse the [vars] tree through the path defined by [ancestors], creating nodes as needed.
-     * @param {Array<string>} ancestors
-     * @returns the tree of the node defined by the last of [ancestors].
-     */
-    function getScope(ancestors) {
-      let scope = vars;
-
-      for (const node of ancestors) {
-        if (!(node in scope)) {
-          scope[node] = {};
-        }
-
-        scope = scope[node];
-      }
-
-      return scope;
-    }
+    /** @type {WeakMap<import('postcss').Node, Record<string, VariableData>>} */
+    const scopes = new WeakMap();
 
     /**
      * Iterates through the ancestors while checking each scope until the [variable] is found.
      * If not found, an object with empty values is returned.
-     * @param {Array<string>} ancestors
+     * @param {Array<import('postcss').Node>} ancestors - outermost first
      * @param {string} variable the variable name.
      * @returns {VariableData} The previously declared variable data or an object with empty values.
      */
     function getVariableData(ancestors, variable) {
-      let scope = vars;
-
       for (const node of ancestors) {
-        scope = scope[node];
+        const data = scopes.get(node)?.[variable];
 
-        if (scope[variable]) {
-          return scope[variable];
-        }
+        if (data) return data;
       }
 
       return {
@@ -164,13 +142,10 @@ function rule(value, secondaryOptions) {
       let parent = decl.parent;
 
       while (parent !== null && parent !== undefined) {
-        const parentKey = parent.toString();
-
-        ancestors.unshift(parentKey);
+        ancestors.unshift(parent);
         parent = parent.parent;
       }
 
-      const scope = getScope(ancestors);
       const isDefault = /!default/.test(decl.value);
       const variableData = getVariableData(ancestors, decl.prop);
 
@@ -184,11 +159,14 @@ function rule(value, secondaryOptions) {
         });
       }
 
+      const scope = scopes.get(decl.parent) ?? {};
+
       scope[decl.prop] = processVariableData(
         variableData,
         isDefault,
         ignoreDefaults
       );
+      scopes.set(decl.parent, scope);
     });
   };
 }
